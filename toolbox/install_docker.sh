@@ -3,10 +3,26 @@
 #
 # Запуск:
 #   bash <(curl -fsSL https://raw.githubusercontent.com/arpakit/arpakit_toolbox/master/toolbox/install_docker.sh)
+# Добавить всех обычных пользователей в группу docker:
+#   bash <(curl -fsSL https://raw.githubusercontent.com/arpakit/arpakit_toolbox/master/toolbox/install_docker.sh) --allow-all-users
 #
 # Поддерживаются Ubuntu и Debian.
 
 set -euo pipefail
+
+ALLOW_ALL_USERS=false
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --allow-all-users)
+            ALLOW_ALL_USERS=true
+            ;;
+        *)
+            echo "Неизвестный аргумент: $1" >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then
@@ -85,12 +101,31 @@ $SUDO docker run --rm hello-world
 # группа docker может уже существовать - это не ошибка
 $SUDO groupadd -f docker
 
-# добавляем в группу того, кто запустил sudo, а не root
-TARGET_USER=${SUDO_USER:-$(id -un)}
-if [ "$TARGET_USER" != "root" ]; then
-    $SUDO usermod -aG docker "$TARGET_USER"
-    echo "==> Пользователь '$TARGET_USER' добавлен в группу docker"
-    echo "    Чтобы работать с docker без sudo, перелогиньтесь или выполните: newgrp docker"
+if [ "$ALLOW_ALL_USERS" = true ]; then
+    echo "==> Добавление обычных пользователей в группу docker"
+    echo "    ВНИМАНИЕ: группа docker фактически даёт права root на хосте"
+    ADDED_USERS_AMOUNT=0
+    while IFS=: read -r username _password uid _gid _gecos _home shell; do
+        if [ "$uid" -lt 1000 ]; then
+            continue
+        fi
+        case "$shell" in
+            */nologin | */false)
+                continue
+                ;;
+        esac
+        $SUDO usermod -aG docker "$username"
+        echo "    Пользователь '$username' добавлен в группу docker"
+        ADDED_USERS_AMOUNT=$((ADDED_USERS_AMOUNT + 1))
+    done < /etc/passwd
+    if [ "$ADDED_USERS_AMOUNT" -eq 0 ]; then
+        echo "    Обычные пользователи не найдены"
+    else
+        echo "    Чтобы работать с docker без sudo, перелогиньтесь или выполните: newgrp docker"
+    fi
+else
+    echo "==> Пользователи в группу docker не добавляются"
+    echo "    Чтобы выдать доступ всем обычным пользователям, используйте --allow-all-users"
 fi
 
 echo

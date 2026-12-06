@@ -14,7 +14,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/arpakit/arpakit_toolbox/mast
 
 | Скрипт | Что делает | Переменные окружения |
 | --- | --- | --- |
-| `install_docker.sh` | Docker CE из официального репозитория, добавляет пользователя в группу `docker` | — |
+| `install_docker.sh` | Docker CE из официального репозитория; флаг `--allow-all-users` добавляет обычных пользователей в группу `docker` | — |
 | `install_nginx.sh` | nginx, каталог `/etc/nginx/ssl`, автозапуск | — |
 | `install_certbot.sh` | certbot через snap + симлинк в `/usr/bin` | — |
 | `install_xray.sh` | Xray (скрипт вендорится из [XTLS/Xray-install](https://github.com/XTLS/Xray-install), не правим локально) | см. upstream |
@@ -22,6 +22,17 @@ bash <(curl -fsSL https://raw.githubusercontent.com/arpakit/arpakit_toolbox/mast
 Установщики определяют дистрибутив и кодовое имя релиза автоматически,
 поддерживаются Ubuntu и Debian. Запускать можно как от root, так и от
 обычного пользователя с `sudo`.
+
+По умолчанию `install_docker.sh` не меняет членов группы `docker`. Чтобы добавить
+в неё всех существующих обычных пользователей (UID ≥ 1000, кроме аккаунтов
+с `nologin`/`false`), используйте флаг:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/arpakit/arpakit_toolbox/master/toolbox/install_docker.sh) --allow-all-users
+```
+
+Группа `docker` фактически даёт права root на хосте. Пользователи, созданные
+после установки, добавляются в неё отдельно.
 
 ## Docker
 
